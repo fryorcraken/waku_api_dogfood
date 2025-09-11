@@ -1,36 +1,38 @@
 import std/options
 import chronos, results, chronicles
-import library/libwaku_api
-import library/libwaku_conf
+import waku
 
 proc main() {.async.} =
   echo("Starting Waku node...")
   
   # Create a basic configuration for the Waku node
-  let config = LibWakuConf(
-    mode: WakuMode.Relay,
-    networkConf: NetworkConf(
-      bootstrapNodes: @[],
-      staticStoreNodes: @[],
-      clusterId: 0,
-      shardingMode: ShardingMode.AutoSharding,
-      autoShardingConf: some(AutoShardingConf(numShardsInCluster: 8)),
-      messageValidation: none(MessageValidation)
+  let config = WakuApiConfig(
+    mode: Relay,
+    networkConfig: some(
+      api_conf.NetworkConfig(
+        bootstrapNodes: @[],
+        staticStoreNodes: @[],
+        clusterId: 42,
+        shardingMode: some(StaticSharding),
+        autoShardingConfig: none(AutoShardingConfig),
+        messageValidation: none(MessageValidation),
+      )
     ),
-    storeConfirmation: false
+    storeConfirmation: false,
   )
   
   # Create the node using the library API's createNode function
-  let nodeResult = await createNode(config)
-  if nodeResult.isErr():
-    echo("Failed to create node: ", nodeResult.error)
+  let node = (await createNode(config)).valueOr:
+    echo("Failed to create node: ", error)
     quit(1)
   
   echo("Waku node created successfully!")
-  let node = nodeResult.get()
   
   # Start the node
-  await node.start()
+  (await startWaku(addr node)).isOkOr:
+    echo("Failed to start node: ", error)
+    quit(1)
+
   echo("Node started successfully!")
   
   # Keep the node running
